@@ -1,10 +1,12 @@
-import token
-from logging import exception
-
-import requests
 import os
 
-url = ("http://192.168.0.71:5000")
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Endereço da API da Hamburgueria (veja .env.example)
+url = os.environ.get("API_URL", "http://127.0.0.1:5000").rstrip("/")
 
 
 def atualizar_status_pedido(token, id_pedido, novo_status):

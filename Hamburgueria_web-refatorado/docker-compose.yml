@@ -1,0 +1,19 @@
+# Suba a API primeiro (ela cria a rede "hamburgueria"): na pasta da API, "docker compose up -d".
+# Depois, aqui: "docker compose up --build -d".
+services:
+  web:
+    build: .
+    ports:
+      - "5001:5001"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY no arquivo .env (veja .env.example)}
+      # Dentro da rede do Docker, a API é encontrada pelo nome do serviço: "api".
+      API_URL: ${API_URL_DOCKER:-http://api:5000}
+      COOKIE_SEGURO: ${COOKIE_SEGURO:-0}
+    networks:
+      - hamburgueria
+    restart: unless-stopped
+
+networks:
+  hamburgueria:
+    external: true

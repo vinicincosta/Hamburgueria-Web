@@ -1,3 +1,4 @@
+from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
 from werkzeug.routing import BuildError
 import routes_web
@@ -6,16 +7,32 @@ from werkzeug.security import generate_password_hash
 from collections import defaultdict
 import os
 
+load_dotenv()  # lê o arquivo .env (se existir)
+
 app = Flask(__name__)
 
-# app.secret_key = os.environ.get('SECRET_KEY')
-app.secret_key = 'minha_chave_secreta_123'
+# A chave assina o cookie de sessão. Sem ela (ou curta), o web nem sobe.
+SECRET_KEY = os.environ.get('SECRET_KEY', '80eee88c4b06660ef1a5da1dd9fcff1cf8c95dcd22eb9aed0f9dabcd5bb65df2')
+if len(SECRET_KEY) < 32:
+    raise RuntimeError(
+        'Defina SECRET_KEY (mínimo 32 caracteres) no .env. '
+        'Gere uma com: python -c "import secrets; print(secrets.token_hex(32))"'
+    )
+app.secret_key = SECRET_KEY
+
+# Cookie de sessão: HttpOnly (JavaScript não lê) e SameSite=Lax (protege contra CSRF básico).
+# COOKIE_SEGURO=1 exige HTTPS. Use em produção.
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SEGURO') == '1',
+)
 
 
 def verificar_token():
     if 'token' not in session:
         flash('Você deve entrar com uma conta para visualizar esta página', 'error')
-        return redirect(url_for(session['funcao_rota_anterior']))
+        return redirect(url_for(session.get('funcao_rota_anterior', 'login')))
     return None
 
 
@@ -31,7 +48,6 @@ def login():
         try:
             email = request.form.get('email')
             password = request.form.get('senha')
-            print(email, password, 'EMAILSENHA')
 
             user = routes_web.post_login(email, password)
 
@@ -41,8 +57,6 @@ def login():
                 session['token'] = user['access_token']
                 session['username'] = user['nome']
                 session['papel'] = user['papel']
-                print(session['user_id'])
-                print(f'teste de erro{session['user_id']}')
 
                 if session['papel'] == 'admin':
                     flash('Bem vindo administrador', 'success')
@@ -371,7 +385,7 @@ def vendas():
     if retorno:
         return retorno
 
-    if session['papel'] == "cliente":
+    if session['papel'] != "admin":
         flash('Você não tem acesso, entre com uma conta autorizada', 'info')
         return redirect(url_for(session['funcao_rota_anterior']))
 
@@ -801,6 +815,8 @@ def faturamento():
 def dados_grafico_vendas():
     if 'token' not in session:
         return jsonify({"erro": "Sem login"}), 401
+    if session.get('papel') != 'admin':
+        return jsonify({"erro": "Sem permissão"}), 403
 
     dados = routes_web.get_graficos_vendas(session['token'])
 
@@ -811,6 +827,8 @@ def dados_grafico_vendas():
 def dados_grafico_funcionarios():
     if 'token' not in session:
         return jsonify({"erro": "Sem login"}), 401
+    if session.get('papel') != 'admin':
+        return jsonify({"erro": "Sem permissão"}), 403
 
     dados = routes_web.get_vendas_hoje_por_funcionario(session['token'])
 
@@ -821,6 +839,8 @@ def dados_grafico_funcionarios():
 def dados_grafico_funcionarios_mes():
     if 'token' not in session:
         return jsonify({"erro": "Sem login"}), 401
+    if session.get('papel') != 'admin':
+        return jsonify({"erro": "Sem permissão"}), 403
 
     dados = routes_web.get_vendas_mes_por_funcionario(session['token'])
 
@@ -1249,4 +1269,6 @@ def deletar_lanche_insumo(lanche_id, insumo_id):
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # Só para desenvolvimento. Em produção use gunicorn (veja o Dockerfile).
+    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5001)),
+            debug=os.environ.get('FLASK_DEBUG') == '1')
