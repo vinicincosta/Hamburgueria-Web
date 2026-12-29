@@ -12,7 +12,7 @@ load_dotenv()  # lê o arquivo .env (se existir)
 app = Flask(__name__)
 
 # A chave assina o cookie de sessão. Sem ela (ou curta), o web nem sobe.
-SECRET_KEY = os.environ.get('SECRET_KEY', '80eee88c4b06660ef1a5da1dd9fcff1cf8c95dcd22eb9aed0f9dabcd5bb65df2')
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
 if len(SECRET_KEY) < 32:
     raise RuntimeError(
         'Defina SECRET_KEY (mínimo 32 caracteres) no .env. '
